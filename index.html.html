@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>우리 지역 모습 찾기</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <style>
+    /* 이전과 동일한 귀여운 디자인 유지! */
+    body { font-family: 'Jua', sans-serif; background-color: #FFFDF7; background-image: radial-gradient(#FFE4C4 2px, transparent 2px); background-size: 30px 30px; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 30px 15px; color: #5D4037; overflow-x: hidden; }
+    .title-box { background-color: #FFB7B2; color: white; padding: 15px 40px; border-radius: 40px; border: 3px dashed #FFF; box-shadow: 0 6px 15px rgba(255, 183, 178, 0.4); margin-bottom: 25px; text-align: center; }
+    h2 { font-size: 32px; margin: 0; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); letter-spacing: 1px; }
+    p { font-size: 20px; color: #8D6E63; margin-top: 10px; margin-bottom: 20px;}
+    
+    #map-container { position: relative; width: 100%; max-width: 650px; background: white; padding: 15px; border-radius: 24px; box-shadow: 0 10px 25px rgba(149, 157, 165, 0.15); cursor: crosshair; z-index: 5; }
+    #map-image { width: 100%; height: auto; border-radius: 12px; display: block; pointer-events: none; } /* 지도 자체 드래그 방지 */
+    
+    .marker-container { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 10; cursor: pointer; transition: transform 0.2s ease; }
+    .marker-container:hover { transform: translate(-50%, -50%) scale(1.1); z-index: 20; }
+    
+    .main-icons { display: flex; gap: -8px; }
+    .icon-sticker { width: 48px; height: 48px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.15); margin: 0 2px; }
+    .green-link { background-color: #B5EAD7; color: #333; } 
+    .blue-arrow { background-color: #C7CEEA; color: #333; } 
+    .red-x { background-color: #FFDAC1; color: #333; }      
+    
+    .sub-category { background: white; border: 2px solid #F1E5D1; color: #8D6E63; border-radius: 20px; padding: 5px 12px; font-size: 16px; box-shadow: 0 4px 8px rgba(0,0,0,0.05); white-space: nowrap; }
+
+    #modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(93, 64, 55, 0.4); z-index: 100; backdrop-filter: blur(3px); }
+    .modal-box { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 35px 30px; border-radius: 30px; width: 85%; max-width: 420px; z-index: 101; box-shadow: 0 15px 30px rgba(0,0,0,0.2); border: 2px solid #FFF5E1; }
+
+    .step { display: none; }
+    .step.active { display: block; animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); } 
+    @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+    input[type="text"], textarea { width: 100%; padding: 18px; margin-top: 10px; margin-bottom: 25px; border: 2px solid #EBEBEB; background-color: #FAFAFA; border-radius: 18px; box-sizing: border-box; font-size: 20px; font-family: 'Jua', sans-serif; outline: none; color: #5D4037; transition: border 0.3s; }
+    input[type="text"]:focus, textarea:focus { border-color: #FFB7B2; background-color: #FFF; }
+    textarea { height: 130px; resize: none; line-height: 1.5; }
+    
+    .question { color: #5D4037; margin-bottom: 15px; font-size: 22px; line-height: 1.4; word-break: keep-all; }
+    
+    .option-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px; }
+    .option-group label { display: block; padding: 18px; background: #F9F9F9; border-radius: 20px; cursor: pointer; border: 2px solid transparent; font-size: 20px; text-align: center; color: #8D6E63; transition: all 0.2s; }
+    .option-group input { display: none; }
+    
+    .option-group label:has(input:checked) { background: #FFF3E0; border-color: #FFB7B2; color: #D84315; transform: scale(1.02); box-shadow: 0 5px 15px rgba(255, 183, 178, 0.2); }
+    .label-link:has(input:checked) { background: #E2F0CB; border-color: #A9DFBF; color: #229954;}
+    .label-arrow:has(input:checked) { background: #E8F0FE; border-color: #AED6F1; color: #2874A6;}
+    .label-x:has(input:checked) { background: #FFEBEE; border-color: #F5B7B1; color: #C0392B;}
+
+    .btn-group { display: flex; justify-content: space-between; gap: 12px; margin-top: 15px; }
+    button { flex: 1; padding: 18px 0; border: none; border-radius: 20px; font-size: 22px; font-family: 'Jua', sans-serif; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    button:active { transform: translateY(3px); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    
+    .next-btn { background-color: #FFD3B6; color: #5D4037; }
+    .save-btn { background-color: #A0E7E5; color: #5D4037; }
+    .close-btn { background-color: #EEEEEE; color: #8D6E63; }
+    .delete-btn { background-color: #FFAAA5; color: white; display: none; }
+    .edit-btn { background-color: #DCEDC1; color: #5D4037; }
+    
+    #loading { display: none; text-align: center; color: #FFB7B2; margin-top: 20px; font-size: 22px; }
+
+    .view-card { background: #FFFDF7; padding: 25px; border-radius: 20px; border: 2px solid #F1E5D1; margin-bottom: 20px; }
+    .view-title { font-size: 24px; color: #D84315; margin-bottom: 15px; border-bottom: 2px dashed #FFCCBC; padding-bottom: 10px; }
+    .view-item { margin-bottom: 12px; font-size: 20px; color: #5D4037; }
+    .view-badge { display: inline-block; padding: 5px 12px; border-radius: 12px; font-size: 16px; margin-right: 5px; }
+    .reason-box { background: white; padding: 15px; border-radius: 15px; border: 1px solid #EBEBEB; min-height: 80px; margin-top: 10px; color: #5D4037; font-size: 18px; line-height: 1.5; }
+    #summary-box { background-color: #FFF3E0; border-radius: 15px; padding: 15px; margin-bottom: 20px; font-size: 18px; color: #D84315; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+  <div class="title-box">
+    <h2>우리 지역 사람들의<br>달라진 생활모습 찾기</h2>
+  </div>
+  <p>👇 지도에서 원하는 곳을 콕! 눌러보세요</p>
+
+  <div id="map-container">
+    <img id="map-image" src="https://i.postimg.cc/Y2zLfvs2/Gemini-Generated-Image-ovokxhovokxhovok.png" alt="우리 지역 지도">
+    <div id="markers-area"></div>
+  </div>
+
+  <div id="loading">✨ 친구들 이야기를 불러오는 중이에요 ✨</div>
+
+  <div id="modal-overlay"></div>
+
+  <!-- 보기 창 -->
+  <div id="view-modal" class="modal-box">
+    <h3 style="margin-top:0; color:#5D4037; text-align:center; font-size:26px;">👀 친구의 이야기</h3>
+    <div class="view-card">
+      <div class="view-title" id="view-name">누구누구의 글</div>
+      <div class="view-item"><strong>🔍 생활 모습:</strong> <span id="view-category"></span></div>
+      <div class="view-item" style="margin-bottom:15px;"><strong>✨ 어떤 변화?:</strong> <span id="view-types"></span></div>
+      <div class="reason-box" id="view-reason"></div>
+    </div>
+    <div class="btn-group">
+      <button class="close-btn" onclick="closeModal()">닫기 ✖</button>
+      <button class="edit-btn" onclick="openEditFromView()">고치기 ✏️</button>
+    </div>
+  </div>
+
+  <!-- 쓰기 창 -->
+  <div id="edit-modal" class="modal-box">
+    <h3 id="modal-title" style="margin-top:0; border-bottom: 2px dashed #FFB7B2; padding-bottom:15px; text-align:center; color:#5D4037; font-size:26px;">내 이야기 쓰기 🖍️</h3>
+    <input type="hidden" id="entry-id"><input type="hidden" id="pos-x"><input type="hidden" id="pos-y">
+
+    <div id="step-1" class="step active">
+      <div class="question">반가워요! 내 이름을 적어주세요.</div>
+      <input type="text" id="student-name" placeholder="여기에 이름 쓰기">
+      <div class="btn-group">
+        <button class="close-btn" onclick="closeModal()">닫기 ✖</button>
+        <button class="delete-btn" id="delete-btn" onclick="deleteData()">지우기 🗑️</button>
+        <button class="next-btn" onclick="goToStep(2)">다음 👉</button>
+      </div>
+    </div>
+
+    <div id="step-2" class="step">
+      <div class="question">1. 어떤 생활모습을 알아볼까요?</div>
+      <div class="option-group">
+        <label><input type="radio" name="category" value="교통"> <span>🚌 이동하는 모습 (교통)</span></label>
+        <label><input type="radio" name="category" value="직업"> <span>👩‍🍳 사람들의 일 (직업)</span></label>
+        <label><input type="radio" name="category" value="도구"> <span>📱 사용하는 물건 (도구)</span></label>
+        <label><input type="radio" name="category" value="집"> <span>🏡 사는 곳 (집)</span></label>
+      </div>
+      <div class="btn-group">
+        <button class="close-btn" onclick="goToStep(1)">👈 이전</button>
+        <button class="next-btn" onclick="goToStep(3)">다음 👉</button>
+      </div>
+    </div>
+
+    <div id="step-3" class="step">
+      <div class="question">2. 어떤 변화가 있었나요?<br><span style="font-size:16px; color:#FF8A65;">(여러 개 눌러도 돼요!)</span></div>
+      <div class="option-group">
+        <label class="label-link"><input type="checkbox" name="map-type" value="link"> <span>🔗 옛날부터 이어진 것</span></label>
+        <label class="label-arrow"><input type="checkbox" name="map-type" value="arrow"> <span>➡️ 새롭게 바뀐 것</span></label>
+        <label class="label-x"><input type="checkbox" name="map-type" value="x"> <span>❌ 이제는 사라진 것</span></label>
+      </div>
+      <div class="btn-group">
+        <button class="close-btn" onclick="goToStep(2)">👈 이전</button>
+        <button class="next-btn" onclick="goToStep(4)">다음 👉</button>
+      </div>
+    </div>
+
+    <div id="step-4" class="step">
+      <div class="question">3. 옛날과 오늘날의 모습을<br>자세히 설명해 줄래요? ✏️</div>
+      <div id="summary-box"></div>
+      <textarea id="student-reason" placeholder="선생님과 친구들에게 알려주세요!"></textarea>
+      <div class="btn-group">
+        <button class="close-btn" onclick="goToStep(3)">👈 이전</button>
+        <button class="save-btn" onclick="saveData()">완성하기! 🌟</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 🚨 아주 중요!! 여기에 선생님의 구글 웹 앱 URL을 붙여넣으세요! 🚨
+    var API_URL = "https://script.google.com/macros/s/AKfycbyZaZNg_2hPCeOoluMU-s7nwWeosxxOgb3v1rKJ9uM-UNWvHTFJudnVdHbcZwwlg0cXrA/exec";
+    
+    var currentMarkerInfo = null; 
+
+    window.onload = function() {
+      document.getElementById('loading').style.display = 'block';
+      loadData(); 
+      document.getElementById('map-container').addEventListener('click', handleMapClick);
+    };
+
+    // Vercel에서 구글로 데이터 요청하기 (fetch 사용)
+    function loadData() {
+      fetch(API_URL)
+        .then(response => response.json())
+        .then(data => drawMarkers(data))
+        .catch(error => console.error('Error:', error));
+    }
+
+    function drawMarkers(data) {
+      document.getElementById('loading').style.display = 'none'; 
+      var markersArea = document.getElementById('markers-area');
+      markersArea.innerHTML = ''; 
+
+      for (var i = 0; i < data.length; i++) {
+        var info = data[i];
+        var typesStr = info.types ? String(info.types) : "";
+        var catStr = info.category ? String(info.category) : "";
+        if (typesStr === "" || catStr === "") continue; 
+
+        var marker = document.createElement('div');
+        marker.className = 'marker-container';
+        marker.style.left = info.x + '%';
+        marker.style.top = info.y + '%';
+        
+        var markerHtml = '<div class="main-icons">';
+        if (typesStr.includes('link')) markerHtml += '<div class="icon-sticker green-link">🔗</div>';
+        if (typesStr.includes('arrow')) markerHtml += '<div class="icon-sticker blue-arrow">➡️</div>';
+        if (typesStr.includes('x')) markerHtml += '<div class="icon-sticker red-x">❌</div>';
+        markerHtml += '</div>';
+
+        var catIcon = "🚌 교통"; 
+        if(catStr === '직업') catIcon = "👩‍🍳 직업";
+        if(catStr === '도구') catIcon = "📱 도구";
+        if(catStr === '집') catIcon = "🏡 집";
+
+        markerHtml += '<div class="sub-category">' + catIcon + '</div>';
+        marker.innerHTML = markerHtml; 
+
+        (function(markerData) {
+          marker.onclick = function(event) {
+            event.stopPropagation(); 
+            openViewModal(markerData); 
+          };
+        })(info);
+
+        markersArea.appendChild(marker); 
+      }
+    }
+
+    function handleMapClick(event) {
+      if (event.target.closest('.marker-container')) return; 
+      var container = document.getElementById('map-container');
+      var rect = container.getBoundingClientRect(); 
+      var xPercent = ((event.clientX - rect.left) / rect.width) * 100;
+      var yPercent = ((event.clientY - rect.top) / rect.height) * 100;
+      openModalForNew(xPercent, yPercent);
+    }
+
+    function goToStep(stepNumber) {
+      if (stepNumber === 2 && !document.getElementById('student-name').value) { alert("이름을 꼭 적어주세요!"); return; }
+      var categories = document.getElementsByName('category');
+      var checkboxes = document.getElementsByName('map-type');
+      
+      if (stepNumber === 3) {
+        var catChecked = false;
+        for (var i=0; i<categories.length; i++) if (categories[i].checked) catChecked = true;
+        if (!catChecked) { alert("생활모습을 하나 꾹 눌러주세요!"); return; }
+      }
+      
+      if (stepNumber === 4) {
+        var typeChecked = false;
+        for (var i=0; i<checkboxes.length; i++) if (checkboxes[i].checked) typeChecked = true;
+        if (!typeChecked) { alert("어떻게 변했는지 버튼을 눌러주세요!"); return; }
+        
+        var chosenCatText = "";
+        for (var i=0; i<categories.length; i++) if (categories[i].checked) chosenCatText = categories[i].nextElementSibling.innerText;
+        var chosenTypesHtml = "";
+        for (var i=0; i<checkboxes.length; i++) {
+          if (checkboxes[i].checked) {
+             var text = checkboxes[i].nextElementSibling.innerText;
+             if(checkboxes[i].value === 'link') chosenTypesHtml += '<span class="view-badge" style="background:#B5EAD7; color:#333;">' + text + '</span> ';
+             if(checkboxes[i].value === 'arrow') chosenTypesHtml += '<span class="view-badge" style="background:#C7CEEA; color:#333;">' + text + '</span> ';
+             if(checkboxes[i].value === 'x') chosenTypesHtml += '<span class="view-badge" style="background:#FFDAC1; color:#333;">' + text + '</span> ';
+          }
+        }
+        document.getElementById('summary-box').innerHTML = "내가 고른 모습: <b>" + chosenCatText + "</b><br><br>어떤 변화?: " + chosenTypesHtml;
+      }
+      var steps = document.getElementsByClassName('step');
+      for (var i = 0; i < steps.length; i++) steps[i].classList.remove('active');
+      document.getElementById('step-' + stepNumber).classList.add('active');
+    }
+
+    function openViewModal(info) {
+      currentMarkerInfo = info; 
+      document.getElementById('view-name').innerText = "👧👦 " + info.name + " 친구";
+      var catIcon = "🚌 이동하는 모습 (교통)"; 
+      if(info.category === '직업') catIcon = "👩‍🍳 사람들의 일 (직업)";
+      if(info.category === '도구') catIcon = "📱 사용하는 물건 (도구)";
+      if(info.category === '집') catIcon = "🏡 사는 곳 (집)";
+      document.getElementById('view-category').innerText = catIcon;
+
+      var typesHtml = "";
+      if (info.types.includes('link')) typesHtml += '<span class="view-badge" style="background:#B5EAD7; color:#333;">🔗 이어진 것</span> ';
+      if (info.types.includes('arrow')) typesHtml += '<span class="view-badge" style="background:#C7CEEA; color:#333;">➡️ 바뀐 것</span> ';
+      if (info.types.includes('x')) typesHtml += '<span class="view-badge" style="background:#FFDAC1; color:#333;">❌ 사라진 것</span> ';
+      document.getElementById('view-types').innerHTML = typesHtml;
+
+      document.getElementById('view-reason').innerText = info.reason;
+      document.getElementById('modal-overlay').style.display = 'block';
+      document.getElementById('edit-modal').style.display = 'none'; 
+      document.getElementById('view-modal').style.display = 'block'; 
+    }
+
+    function openEditFromView() {
+      document.getElementById('view-modal').style.display = 'none';
+      openModalForEdit(currentMarkerInfo); 
+    }
+
+    function openModalForNew(x, y) {
+      document.getElementById('entry-id').value = Date.now(); 
+      document.getElementById('pos-x').value = x;
+      document.getElementById('pos-y').value = y;
+      document.getElementById('student-name').value = '';
+      document.getElementById('student-reason').value = '';
+      var categories = document.getElementsByName('category');
+      for (var i = 0; i < categories.length; i++) categories[i].checked = false;
+      var checkboxes = document.getElementsByName('map-type');
+      for (var i = 0; i < checkboxes.length; i++) checkboxes[i].checked = false;
+      document.getElementById('delete-btn').style.display = 'none';
+      goToStep(1); 
+      document.getElementById('modal-overlay').style.display = 'block';
+      document.getElementById('view-modal').style.display = 'none';
+      document.getElementById('edit-modal').style.display = 'block';
+    }
+
+    function openModalForEdit(info) {
+      document.getElementById('entry-id').value = info.id;
+      document.getElementById('pos-x').value = info.x;
+      document.getElementById('pos-y').value = info.y;
+      document.getElementById('student-name').value = info.name;
+      document.getElementById('student-reason').value = info.reason;
+      var categories = document.getElementsByName('category');
+      for (var i = 0; i < categories.length; i++) categories[i].checked = (categories[i].value === info.category);
+      var checkboxes = document.getElementsByName('map-type');
+      var savedTypes = info.types ? String(info.types) : ""; 
+      for (var i = 0; i < checkboxes.length; i++) checkboxes[i].checked = savedTypes.includes(checkboxes[i].value);
+      document.getElementById('delete-btn').style.display = 'block'; 
+      goToStep(1); 
+      document.getElementById('modal-overlay').style.display = 'block';
+      document.getElementById('view-modal').style.display = 'none';
+      document.getElementById('edit-modal').style.display = 'block';
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').style.display = 'none';
+      document.getElementById('view-modal').style.display = 'none';
+      document.getElementById('edit-modal').style.display = 'none';
+    }
+
+    // 데이터 저장하기 (Vercel -> Google로 전송)
+    function saveData() {
+      var reason = document.getElementById('student-reason').value;
+      if (!reason) { alert("설명을 적어주면 친구들이 더 잘 이해할 거예요!"); return; }
+
+      var selectedCategory = "";
+      var categories = document.getElementsByName('category');
+      for (var i = 0; i < categories.length; i++) if (categories[i].checked) selectedCategory = categories[i].value;
+
+      var selectedTypes = "";
+      var checkboxes = document.getElementsByName('map-type');
+      for (var i = 0; i < checkboxes.length; i++) if (checkboxes[i].checked) selectedTypes += checkboxes[i].value + " ";
+
+      var dataToSave = {
+        id: document.getElementById('entry-id').value,
+        x: document.getElementById('pos-x').value,
+        y: document.getElementById('pos-y').value,
+        name: document.getElementById('student-name').value,
+        category: selectedCategory,
+        types: selectedTypes,
+        reason: reason
+      };
+
+      document.getElementById('loading').style.display = 'block'; 
+      closeModal(); 
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save', data: dataToSave })
+      })
+      .then(() => loadData())
+      .catch(err => alert("저장 중 오류가 발생했습니다."));
+    }
+
+    // 데이터 지우기 (Vercel -> Google로 전송)
+    function deleteData() {
+      if (confirm("정말로 지울까요? 지우면 다시 볼 수 없어요!")) {
+        var idToDelete = document.getElementById('entry-id').value;
+        document.getElementById('loading').style.display = 'block';
+        closeModal();
+
+        fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id: idToDelete })
+        })
+        .then(() => loadData())
+        .catch(err => alert("삭제 중 오류가 발생했습니다."));
+      }
+    }
+  </script>
+</body>
+</html>
